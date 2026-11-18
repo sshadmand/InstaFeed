@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { pool } from './db.js';
+import { pool } from './db';
+import { ConfigError, configuredOrigin, env } from './env';
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export function requireValue(condition: unknown, status: number, message: string): asserts condition {
@@ -33,7 +34,7 @@ export async function verifyPassword(value: unknown, stored: string) {
   const result = await derive(value, salt);
   return result.length === Buffer.from(key, 'hex').length && timingSafeEqual(result, Buffer.from(key, 'hex'));
 }
-export function appOrigin(request: Request) { return new URL(process.env.APP_URL || request.url).origin; }
+export function appOrigin(request: Request) { return configuredOrigin() ?? new URL(request.url).origin; }
 export function sameOrigin(request: Request) {
   requireValue(request.headers.get('origin') === appOrigin(request), 403, 'Request must come from this InstaFeed app.');
 }
@@ -61,7 +62,18 @@ export async function rateLimit(key: string, max: number, seconds = 900) {
   const { rows } = await pool.query(`INSERT INTO rate_limits(key,count,expires_at) VALUES($1,1,now()+$2*interval '1 second') ON CONFLICT(key) DO UPDATE SET count=CASE WHEN rate_limits.expires_at<now() THEN 1 ELSE rate_limits.count+1 END, expires_at=CASE WHEN rate_limits.expires_at<now() THEN now()+$2*interval '1 second' ELSE rate_limits.expires_at END RETURNING count`, [hash(key), seconds]);
   requireValue(rows[0].count <= max, 429, 'Too many requests. Please try again later.');
 }
-export function clientIp(request: Request) { return request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown'; }
+/**
+ * Best available client address for rate limiting. Forwarding headers are client-controlled unless a
+ * trusted proxy rewrites them, so they are used only on Vercel or when TRUST_PROXY=true. With a
+ * trusted proxy the last X-Forwarded-For entry is the one the proxy itself observed.
+ */
+export function clientIp(request: Request) {
+  const onVercel = Boolean(process.env.VERCEL);
+  if (!onVercel && !env().TRUST_PROXY) return 'unknown';
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',').map((part) => part.trim()).filter(Boolean).at(-1);
+  const real = request.headers.get('x-real-ip')?.trim();
+  return (onVercel ? real || forwarded : forwarded || real) || 'unknown';
+}
 export async function boundedBody(request: Request, max = 32_000) {
   const reader = request.body?.getReader(); const chunks: Uint8Array[] = []; let size = 0;
   if (reader) { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > max) { await reader.cancel(); throw new HttpError(413, 'Request is too large.'); } chunks.push(value); } }
@@ -77,5 +89,7 @@ export function json(data: unknown, status = 200, headers: HeadersInit = {}) {
 }
 export function failure(error: unknown) {
   if (error instanceof HttpError) return json({ error: error.message }, error.status);
-  console.error('InstaFeed API error', error); return json({ error: 'Request could not be processed.' }, 500);
+  // Configuration problems are logged for the operator; callers only ever see a generic message.
+  console.error(error instanceof ConfigError ? 'InstaFeed configuration error' : 'InstaFeed API error', error);
+  return json({ error: 'Request could not be processed.' }, 500);
 }

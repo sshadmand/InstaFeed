@@ -12,11 +12,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
   app:
-    build:
-      context: .
-      args:
-        VITE_DEMO_PROJECT_KEY: ${VITE_DEMO_PROJECT_KEY:-}
+    build: .
     ports:
       - "127.0.0.1:${PORT:-3000}:3000"
     environment:
@@ -29,9 +27,15 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-false}
       DEMO_PROJECT_KEY: ${DEMO_PROJECT_KEY:-}
       DEMO_TOKEN_SECRET: ${DEMO_TOKEN_SECRET:-}
+      NEXT_PUBLIC_DEMO_PROJECT_KEY: ${NEXT_PUBLIC_DEMO_PROJECT_KEY:-}
+      ENABLE_PLAYGROUND: ${ENABLE_PLAYGROUND:-false}
     depends_on:
       db:
         condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
 volumes:
   postgres:

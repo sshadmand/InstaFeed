@@ -1,10 +1,11 @@
-import { migrate, pool, transaction } from '../server/db.js';
-import { clientIp, cookieToken, equal, failure, hash, json, jsonBody, passwordHash, rateLimit, requireValue, sameOrigin, secret, sessionCookie, user, verifyPassword, email } from '../server/security.js';
+import { ensureSchema, pool, purgeExpired, transaction } from '../db';
+import { env } from '../env';
+import { clientIp, cookieToken, equal, failure, hash, json, jsonBody, passwordHash, rateLimit, requireValue, sameOrigin, secret, sessionCookie, user, verifyPassword, email } from '../security';
 
 export async function handler(request: Request): Promise<Response> {
   try {
-    await migrate();
-    if (request.method === 'GET') return json({ user: await user(request), registrationOpen: process.env.REGISTRATION_MODE !== 'invite' });
+    await ensureSchema();
+    if (request.method === 'GET') return json({ user: await user(request), registrationOpen: env().REGISTRATION_MODE !== 'invite' });
     requireValue(request.method === 'POST', 405, 'Method not allowed.'); sameOrigin(request);
     const body = await jsonBody(request);
     if (body.action === 'logout') {
@@ -12,13 +13,15 @@ export async function handler(request: Request): Promise<Response> {
       return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(request, '', true) });
     }
     const address = email(body.email);
+    // Expired sessions, invitations and counters are swept occasionally instead of by a scheduler.
+    if (Math.random() < 0.02) void purgeExpired().catch(() => undefined);
     await rateLimit(`auth-ip:${clientIp(request)}`, 100);
     await rateLimit(`auth-email:${address}`, 15);
     let account: { id: string; email: string }; let recoveryCode: string | undefined;
     if (body.action === 'signup') {
       const password = await passwordHash(body.password); recoveryCode = secret('ifr_');
       account = await transaction(async (db) => {
-        if (process.env.REGISTRATION_MODE === 'invite') {
+        if (env().REGISTRATION_MODE === 'invite') {
           const invites = await db.query('SELECT id FROM team_invites WHERE email=$1 AND token_hash=$2 AND expires_at>now() FOR UPDATE', [address, hash(String(body.inviteToken ?? ''))]);
           requireValue(invites.rows[0], 403, 'This deployment requires an invitation to register.');
         }
@@ -44,4 +47,3 @@ export async function handler(request: Request): Promise<Response> {
     return json({ user: { id: account.id, email: account.email }, recoveryCode }, 200, { 'Set-Cookie': sessionCookie(request, session) });
   } catch (error) { return failure(error); }
 }
-export default { fetch: handler };

@@ -20,13 +20,13 @@ Testers submitting feedback never need an InstaFeed account. The company's staff
 
 ## Start a company and install the SDK
 
-1. Open `/review.html`, create an account, and save the recovery code privately. There is no email provider requirement; recovery uses that single-use code.
+1. Open `/review`, create an account, and save the recovery code privately. There is no email provider requirement; recovery uses that single-use code.
 2. Create your company. A General team is created automatically. Add teams as needed.
 3. Select a team and create a project with its allowed app origins, such as `https://app.example.com` and `http://localhost:5173`. Origins must have no path or trailing slash.
 4. Copy that project's public key and the browser-module snippet from the workspace. The upgraded SDK is included with every deployment at `/sdk/instafeed.es.js`.
 
 ```sh
-npm install github:sshadmand/InstaFeed
+npm install @sshadmandco/instafeed
 ```
 
 ```ts
@@ -49,7 +49,7 @@ import { createFeedbackFab } from 'https://instafeed.chat/sdk/instafeed.es.js';
 createFeedbackFab({ endpoint: 'https://instafeed.chat', projectKey: 'ifp_YOUR_PUBLIC_PROJECT_KEY' });
 ```
 
-The npm registry may still serve 0.1 until the maintainer publishes the new release. The GitHub installation and deployed browser bundle contain the current SDK; both support project keys.
+For apps with a package manager, install `@sshadmandco/instafeed` from npm. Plain HTML pages can import the hosted browser bundle directly.
 
 Other SDK options: `appName` (retained for compatibility; the stored name comes from the project), `capture`, `onSubmitted`, and `onError`. Call `destroy()` to remove the widget. `onSubmitted` receives `{ id, createdAt, reaction }` and does not expose the comment token.
 
@@ -84,7 +84,7 @@ npm run build
 npm start
 ```
 
-Open `http://localhost:3000/review.html`. Run `npm run db:migrate` after building to apply migrations explicitly, or use `node dist-server/server/migrate.js` with `DATABASE_URL` set in a production container. The API also creates/migrates the schema automatically inside a transaction with a database lock. Back up existing databases before an upgrade. Keep the database private. Serve production behind an HTTPS reverse proxy and set `APP_URL` to the exact public origin; this controls cookie security and protection against requests from other sites. Set `TRUST_PROXY=true` only if a trusted proxy overwrites `X-Forwarded-For`.
+Open `http://localhost:3000/review`. The site is a Next.js app. Run `npm run db:migrate` to apply migrations explicitly (the Docker image does this on every start, and `vercel-build` does it on Vercel). In development the schema is also applied automatically on first request; in production it is not (`AUTO_MIGRATE` overrides this). Migrations run inside a transaction with a database lock, so concurrent starts are safe. Back up existing databases before an upgrade. Keep the database private. Serve production behind an HTTPS reverse proxy and set `APP_URL` to the exact public origin; this controls cookie security and protection against requests from other sites. Set `TRUST_PROXY=true` only behind a trusted proxy that sets `X-Forwarded-For`; it is used for rate limiting, and without it all clients share one bucket (Vercel is trusted automatically). Configuration is validated at startup and the server refuses to boot with an unsafe production setup; see `.env.example` for every variable.
 
 For a private company installation, bootstrap the first owner, then set `REGISTRATION_MODE=invite`. This disables new company creation and allows registration only with a valid invitation to an existing team:
 
@@ -106,17 +106,17 @@ Set a strong `POSTGRES_PASSWORD` in `.env`, and set `DATABASE_URL=postgresql://i
 docker compose up --build -d
 ```
 
-The app binds to `127.0.0.1:3000` for a local reverse proxy; Postgres has no published host port. Postgres data persists in a named volume. To bootstrap a private deployment, pass the three bootstrap variables to `docker compose run --rm -e BOOTSTRAP_EMAIL -e BOOTSTRAP_PASSWORD -e BOOTSTRAP_COMPANY app node dist-server/server/bootstrap.js`.
+The app binds to `127.0.0.1:3000` for a local reverse proxy; Postgres has no published host port. Postgres data persists in a named volume. To bootstrap a private deployment, pass the three bootstrap variables to `docker compose run --rm -e BOOTSTRAP_EMAIL -e BOOTSTRAP_PASSWORD -e BOOTSTRAP_COMPANY app node dist-server/bootstrap.js`.
 
 ### Vercel
 
-Import the repository, attach Neon or another Postgres database, set `DATABASE_URL`, and set production `APP_URL=https://YOUR_DOMAIN`. Leave `APP_URL` unset for Preview deployments so each preview uses its own origin. The three API handlers run on Vercel; the standalone Node server is for self-hosting. Use a separate preview database to keep test accounts and feedback away from production. `npm run build` produces the SDK, static pages, and standalone server.
+Import the repository, attach Neon or another Postgres database, set `DATABASE_URL`, and set production `APP_URL=https://YOUR_DOMAIN`. Leave `APP_URL` unset for Preview deployments so each preview uses its own origin. Vercel runs the Next.js app directly; the Docker image (Next.js standalone output) is for self-hosting. `vercel-build` applies migrations to the deployment's own `DATABASE_URL` before building. Use a separate preview database to keep test accounts and feedback away from production. `npm run build` produces the SDK bundle, the Next.js app, and the migrate/bootstrap CLIs.
 
-`FEEDBACK_ALLOWED_ORIGINS` optionally adds a deployment-wide origin allowlist; project origins always apply. Production builds omit the playground.
+`FEEDBACK_ALLOWED_ORIGINS` optionally adds a deployment-wide origin allowlist; project origins always apply. The sample dashboard at `/playground` is available in development and Vercel Previews, and hidden in production unless `ENABLE_PLAYGROUND=true`.
 
-The public homepage can demonstrate the **unmodified SDK** without saving demo screenshots or comments. Set `DEMO_PROJECT_KEY` to a dedicated public demo key, set `VITE_DEMO_PROJECT_KEY` to that same value at build time, and set `DEMO_TOKEN_SECRET` to a private random secret of at least 32 characters. The regular feedback API validates demo uploads and returns normal SDK receipts, then discards the screenshot and comment. A signed receipt allows the optional comment step for ten minutes. Demo receipts are stateless; replaying a valid demo comment has no storage side effects. Only the deployment's own origin may use this discard route. Rate-limit counters are retained; feedback payloads and receipt records are not. Ordinary project submissions continue to be stored normally.
+The public homepage can demonstrate the **unmodified SDK** without saving demo screenshots or comments. Set `DEMO_PROJECT_KEY` to a dedicated public demo key, and set `DEMO_TOKEN_SECRET` to a private random secret of at least 32 characters. The regular feedback API validates demo uploads and returns normal SDK receipts, then discards the screenshot and comment. A signed receipt allows the optional comment step for ten minutes. Demo receipts are stateless; replaying a valid demo comment has no storage side effects. Only the deployment's own origin may use this discard route. Rate-limit counters are retained; feedback payloads and receipt records are not. Ordinary project submissions continue to be stored normally.
 
-To save the homepage's reports instead, set `VITE_DEMO_PROJECT_KEY` to a real project's public key and include the deployment origin in that project's allowlist. It must differ from `DEMO_PROJECT_KEY`. Without `VITE_DEMO_PROJECT_KEY`, the page links to workspace setup.
+To save the homepage's reports instead, set `NEXT_PUBLIC_DEMO_PROJECT_KEY` to a real project's public key and include the deployment origin in that project's allowlist. It must differ from `DEMO_PROJECT_KEY`. The homepage reads these at request time, so no rebuild is needed (the old `VITE_DEMO_PROJECT_KEY` name is still honored). With neither key set, the page links to workspace setup.
 
 ## Upgrade from 0.1 (shared inbox)
 
@@ -135,12 +135,12 @@ The import moves all unassigned legacy reports, requires both company ownership 
 
 ```sh
 npm ci
-npm run build
-npm run dev:server # Serves the built pages plus APIs using .env.
-# Or npm run dev for Vite UI development; it proxies /api to port 3000.
+cp .env.example .env.local   # set DATABASE_URL
+npm run dev                  # Next.js dev server on http://localhost:3000 (pages and API)
+npm run build                # SDK + production Next.js build + CLIs
 ```
 
-`npm run check` checks the SDK, browser UI, server, and APIs. Integration tests require a disposable PostgreSQL database; each run creates its own schema and removes only that schema:
+`npm run check` type-checks the app, server, SDK, and tests. The embeddable SDK (`src/index.ts`) is still built with Vite (`npm run build:sdk`) and served at `/sdk/instafeed.es.js`. Integration tests require a disposable PostgreSQL database; each run creates its own schema and removes only that schema:
 
 ```sh
 TEST_DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/instafeed_test npm test

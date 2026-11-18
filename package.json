@@ -1,6 +1,6 @@
 {
   "name": "@sshadmandco/instafeed",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "description": "Screenshot and comment feedback widget for web apps.",
   "homepage": "https://instafeed.chat",
   "repository": {
@@ -41,23 +41,32 @@
     "instafeed-logo.svg"
   ],
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "npm run check && vite build --config vite.sdk.config.ts && tsc -p tsconfig.json && vite build --config vite.demo.config.ts && tsc -p tsconfig.server.json && node scripts/copy-sdk.mjs",
-    "preview": "vite preview --host 0.0.0.0",
-    "check": "tsc -p tsconfig.check.json",
-    "start": "node --env-file-if-exists=.env dist-server/server/start.js",
-    "dev:server": "tsx --env-file-if-exists=.env server/start.ts",
+    "dev": "npm run sdk:copy && next dev",
+    "build": "npm run build:sdk && next build && npm run build:cli",
+    "build:sdk": "vite build --config vite.sdk.config.ts && tsc -p tsconfig.sdk.json && npm run sdk:copy",
+    "build:cli": "esbuild server/migrate.ts server/bootstrap.ts --bundle --platform=node --format=esm --target=node22 --external:pg-native --outdir=dist-server --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "sdk:copy": "node scripts/copy-sdk.mjs",
+    "start": "next start",
+    "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sdk.json --emitDeclarationOnly false",
     "test": "tsx --test tests/*.test.ts",
-    "bootstrap-owner": "tsx --env-file-if-exists=.env server/bootstrap.ts",
-    "db:migrate": "node --env-file-if-exists=.env dist-server/server/migrate.js"
+    "db:migrate": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env server/migrate.ts",
+    "bootstrap-owner": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env server/bootstrap.ts",
+    "vercel-build": "npm run build:sdk && (test -z \"$DATABASE_URL\" || tsx server/migrate.ts) && next build"
   },
   "dependencies": {
     "html2canvas": "^1.4.1",
-    "pg": "^8.23.1"
+    "next": "^16.4.6",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"

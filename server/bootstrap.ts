@@ -1,5 +1,5 @@
-import { migrate, pool, transaction } from './db.js';
-import { email, hash, passwordHash, requireValue, secret, text } from './security.js';
+import { migrate, pool, transaction } from './db';
+import { email, hash, passwordHash, requireValue, secret, text } from './security';
 
 // For private deployments: bootstrap the first owner before enabling invite-only registration.
 try {

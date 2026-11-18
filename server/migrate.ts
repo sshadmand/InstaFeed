@@ -1,4 +1,4 @@
-import { migrate, pool } from './db.js';
+import { migrate, pool } from './db';
 
 try {
   if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL before applying migrations.');

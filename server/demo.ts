@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { appOrigin, clientIp, equal, failure, json, jsonBody, rateLimit, requireValue, uuid } from './security.js';
-import { readSubmission } from './submissions.js';
+import { env } from './env';
+import { appOrigin, clientIp, equal, failure, json, jsonBody, rateLimit, requireValue, uuid } from './security';
+import { readSubmission } from './submissions';
 
 // The normal SDK calls the normal API. Only this deployment-configured public key
 // acknowledges and discards the payload, without creating a feedback record.
@@ -14,7 +15,7 @@ export async function demoFeedback(request: Request, projectKey: string) {
       'Access-Control-Allow-Methods': 'POST, PATCH, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, X-InstaFeed-Project',
     });
-    const signingSecret = process.env.DEMO_TOKEN_SECRET;
+    const signingSecret = env().DEMO_TOKEN_SECRET;
     requireValue(signingSecret && signingSecret.length >= 32, 503, 'Demo feedback is not configured.');
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     await rateLimit(`demo:${clientIp(request)}`, 60, 600);

@@ -1,8 +1,10 @@
 node_modules/
 dist/
+.next/
+next-env.d.ts
 .vercel/
 .env*
 !.env.example
 *.tsbuildinfo
-.vercel
 dist-server/
+public/sdk/

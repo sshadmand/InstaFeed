@@ -23,15 +23,13 @@ const buttonStyle = `
   * { box-sizing: border-box; }
   button, textarea { font: inherit; }
   button { cursor: pointer; }
-  .launcher { position: relative; width: 52px; height: 52px; }
+  .launcher { position: relative; width: 44px; height: 44px; }
   .launcher.hidden { display: none; }
   .fab, .choice { width: 52px; height: 52px; border: 0; border-radius: 50%; background: #6758ef; color: white; display: grid; place-items: center; box-shadow: 0 8px 24px #39309645; transition: transform .16s, background .16s; }
-  .fab { position: relative; z-index: 1; }
-  .fab::after { content: "Open"; position: absolute; right: 62px; padding: 5px 9px; border-radius: 7px; background: #24233a; color: white; font-size: 11px; font-weight: 600; opacity: 0; pointer-events: none; transform: translateX(4px); transition: opacity .14s, transform .14s; }
-  .launcher.label-visible .fab::after, .launcher.choosing .fab::after { opacity: 1; transform: translateX(0); }
+  .fab { position: relative; z-index: 1; width: 44px; height: 44px; }
   .fab:hover, .launcher.choosing .fab { transform: translateY(-2px); background: #5545dc; }
   .fab svg { width: 22px; height: 22px; }
-  .choices { position: absolute; right: 0; bottom: 62px; display: flex; flex-direction: column; gap: 10px; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s; }
+  .choices { position: absolute; right: 0; bottom: 54px; display: flex; flex-direction: column; gap: 10px; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s; }
   .launcher.choosing .choices { opacity: 1; visibility: visible; transform: translateY(0); transition-delay: 0s; }
   .choice svg { width: 22px; height: 22px; }
   .choice:hover { transform: translateY(-2px); background: #5545dc; }
@@ -71,7 +69,7 @@ const buttonStyle = `
 
 const thumbIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10v10H4.5A1.5 1.5 0 0 1 3 18.5v-7A1.5 1.5 0 0 1 4.5 10H7Zm0 0 4.2-6.1a1.7 1.7 0 0 1 2.9 1.6L13 10h5.2a2 2 0 0 1 1.9 2.6l-1.8 6a2 2 0 0 1-1.9 1.4H7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const thumbDownIcon = thumbIcon.replace('viewBox="0 0 24 24"', 'viewBox="0 0 24 24" style="transform: rotate(180deg)"');
-const combinedThumbIcon = `<svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><g transform="translate(0 0) scale(.8)">${thumbIcon.replace(/<\/?svg[^>]*>/g, "")}</g><g transform="translate(34 34) rotate(180) scale(.8)">${thumbIcon.replace(/<\/?svg[^>]*>/g, "")}</g></svg>`;
+const conciergeBellIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1Z"/><path d="M20 16a8 8 0 1 0-16 0"/><path d="M12 4v4"/><path d="M10 4h4"/></svg>`;
 const micIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
 interface SpeechRecognitionResultLike { isFinal: boolean; 0: { transcript: string } }
@@ -116,7 +114,7 @@ export class FeedbackFab {
 
   private render() {
     this.root.innerHTML = `<style>${buttonStyle}</style>
-      <div class="launcher"><button class="fab" aria-label="Give feedback" aria-expanded="false" aria-controls="feedback-reactions">${combinedThumbIcon}</button><div class="choices" id="feedback-reactions" role="group" aria-label="Choose a feedback reaction" aria-hidden="true"><button class="choice choice-up" data-reaction="up" aria-label="Thumbs up" title="Thumbs up">${thumbIcon}</button><button class="choice choice-down" data-reaction="down" aria-label="Thumbs down" title="Thumbs down">${thumbDownIcon}</button></div></div>
+      <div class="launcher"><button class="fab" aria-label="Give feedback" aria-expanded="false" aria-controls="feedback-reactions">${conciergeBellIcon}</button><div class="choices" id="feedback-reactions" role="group" aria-label="Choose a feedback reaction" aria-hidden="true"><button class="choice choice-up" data-reaction="up" aria-label="Thumbs up" title="Thumbs up">${thumbIcon}</button><button class="choice choice-down" data-reaction="down" aria-label="Thumbs down" title="Thumbs down">${thumbDownIcon}</button></div></div>
       <section class="card" aria-live="polite">
         <div class="top"><span class="icon">${thumbIcon}</span><span class="message">Screenshot captured</span><button class="dismiss" aria-label="Close">×</button></div>
         <div class="note-options"><button class="note-button" aria-label="Add a comment">${thumbIcon}<span>Add a comment?</span></button><button class="voice" type="button" aria-label="Hold to record a voice note" title="Hold to record a voice note">${micIcon}</button></div>
@@ -126,8 +124,8 @@ export class FeedbackFab {
     const launcher = this.root.querySelector<HTMLDivElement>(".launcher")!;
     const fabButton = this.root.querySelector<HTMLButtonElement>(".fab")!;
     fabButton.addEventListener("click", () => { if (!launcher.classList.contains("choosing")) this.setChoosing(true); });
-    launcher.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse" && !this.capturing) { window.clearTimeout(this.hoverTimer); launcher.classList.add("label-visible"); this.setChoosing(true); } });
-    launcher.addEventListener("pointerleave", () => { this.hoverTimer = window.setTimeout(() => { if (!launcher.contains(this.root.activeElement)) { this.setChoosing(false); launcher.classList.remove("label-visible"); } }, 2250); });
+    launcher.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse" && !this.capturing) { window.clearTimeout(this.hoverTimer); this.setChoosing(true); } });
+    launcher.addEventListener("pointerleave", () => { this.hoverTimer = window.setTimeout(() => { if (!launcher.contains(this.root.activeElement)) this.setChoosing(false); }, 2250); });
     launcher.addEventListener("focusout", () => window.setTimeout(() => { if (!launcher.contains(this.root.activeElement)) this.setChoosing(false); }, 0));
     launcher.addEventListener("keydown", (event) => { if (event.key === "Escape") { this.setChoosing(false); fabButton.focus({ preventScroll: true }); } });
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(".choice")) button.addEventListener("click", () => { this.reaction = button.dataset.reaction as FeedbackReaction; this.setChoosing(false); void this.capture(); });
@@ -320,7 +318,7 @@ export class FeedbackFab {
     this.root.querySelector<HTMLButtonElement>(".fab")!.setAttribute("aria-expanded", String(choosing));
     this.root.querySelector(".choices")!.setAttribute("aria-hidden", String(!choosing));
   }
-  private reset() { this.stopVoiceRecording(); this.root.querySelector(".card")!.classList.remove("visible"); this.root.querySelector(".entry")!.classList.remove("open"); this.root.querySelector<HTMLDivElement>(".launcher")!.classList.remove("hidden", "label-visible"); this.screenshot = null; this.feedbackId = null; this.updateToken = null; }
+  private reset() { this.stopVoiceRecording(); this.root.querySelector(".card")!.classList.remove("visible"); this.root.querySelector(".entry")!.classList.remove("open"); this.root.querySelector<HTMLDivElement>(".launcher")!.classList.remove("hidden"); this.screenshot = null; this.feedbackId = null; this.updateToken = null; }
 }
 
 function asError(error: unknown) { return error instanceof Error ? error : new Error(String(error)); }

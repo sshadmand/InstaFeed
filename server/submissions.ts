@@ -1,4 +1,4 @@
-import { boundedBody, HttpError, requireValue } from './security.js';
+import { boundedBody, HttpError, requireValue } from './security';
 
 /** Shared validation for stored submissions and the public discard-only demo. */
 export async function readSubmission(request: Request, origin: string) {

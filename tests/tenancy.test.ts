@@ -12,10 +12,10 @@ await admin.query(`CREATE SCHEMA ${schema}`);
 const scoped = new URL(connection); scoped.searchParams.set('options', `-c search_path=${schema}`);
 process.env.DATABASE_URL = scoped.toString(); process.env.APP_URL = 'http://localhost:3000';
 process.env.FEEDBACK_REVIEW_TOKEN = 'old-installation-secret'; delete process.env.REGISTRATION_MODE; delete process.env.FEEDBACK_ALLOWED_ORIGINS;
-const { pool, migrate } = await import('../server/db.js');
-const { handler: account } = await import('../api/account.js');
-const { handler: platform } = await import('../api/platform.js');
-const { handler: feedback } = await import('../api/feedback.js');
+const { pool, migrate } = await import('../server/db');
+const { handler: account } = await import('../server/handlers/account');
+const { handler: platform } = await import('../server/handlers/platform');
+const { handler: feedback } = await import('../server/handlers/feedback');
 type Actor = { cookie: string; email: string };
 async function call(route: typeof account, body?: object, actor?: Actor, path = '', headers: Record<string,string> = {}) {
   const res = await route(new Request(`http://localhost:3000/api/test${path}`, { method: body ? 'POST' : 'GET', headers: { Origin: 'http://localhost:3000', ...(body ? { 'Content-Type':'application/json' } : {}), ...(actor ? { Cookie:actor.cookie } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }));

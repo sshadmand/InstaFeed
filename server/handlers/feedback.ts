@@ -1,22 +1,23 @@
-import { migrate, pool } from '../server/db.js';
-import { demoFeedback } from '../server/demo.js';
-import { readSubmission } from '../server/submissions.js';
-import { clientIp, failure, hash, json, jsonBody, projectAccess, rateLimit, requireValue, secret, user, uuid } from '../server/security.js';
+import { ensureSchema, pool } from '../db';
+import { env } from '../env';
+import { demoFeedback } from '../demo';
+import { readSubmission } from '../submissions';
+import { clientIp, failure, hash, json, jsonBody, projectAccess, rateLimit, requireValue, secret, user, uuid } from '../security';
 
 export async function handler(request: Request): Promise<Response> {
   let cors: Record<string, string> = { Vary: 'Origin' };
   try {
-    await migrate(); const url = new URL(request.url);
+    await ensureSchema(); const url = new URL(request.url);
     if (['POST', 'PATCH', 'OPTIONS'].includes(request.method)) {
       // Public project keys route submissions; they never authorize reading reports.
       const publicKey = url.searchParams.get('projectKey') ?? request.headers.get('x-instafeed-project');
       requireValue(publicKey && publicKey.length < 100, 401, 'Configure the SDK with your project key.');
-      if (process.env.DEMO_PROJECT_KEY && publicKey === process.env.DEMO_PROJECT_KEY) return demoFeedback(request, publicKey);
+      if (env().DEMO_PROJECT_KEY && publicKey === env().DEMO_PROJECT_KEY) return demoFeedback(request, publicKey);
       const { rows } = await pool.query('SELECT id,name,allowed_origins FROM projects WHERE public_key=$1', [publicKey]);
       const project = rows[0]; requireValue(project, 401, 'Project key is invalid.');
       const origin = request.headers.get('origin') ?? '';
       requireValue(project.allowed_origins.includes(origin), 403, 'This origin is not allowed for this project.');
-      const globalAllowed = (process.env.FEEDBACK_ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean);
+      const globalAllowed = env().FEEDBACK_ALLOWED_ORIGINS;
       requireValue(!globalAllowed.length || globalAllowed.includes(origin), 403, 'This origin is not allowed on this deployment.');
       cors = { Vary: 'Origin', 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, PATCH, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-InstaFeed-Project' };
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -58,4 +59,3 @@ export async function handler(request: Request): Promise<Response> {
     const response = failure(error); for (const [key,value] of Object.entries(cors)) response.headers.set(key,value); return response;
   }
 }
-export default { fetch: handler };
