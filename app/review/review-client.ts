@@ -9,7 +9,7 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&
 const option = (value: string, label: string, selected: string) => `<option value="${escape(value)}" ${value === selected ? 'selected' : ''}>${escape(label)}</option>`;
 const input = (name: string, label: string, type = 'text', extra = '', required = true) => `<label>${label}<input name="${name}" type="${type}" ${required ? 'required' : ''} ${extra} /></label>`;
 /** Attaches the workspace UI to the markup rendered by <ReviewApp />. Returns a cleanup function. */
-export function mountReview(): () => void {
+export function mountReview(signedIn = false): () => void {
   const abort = new AbortController(); const { signal } = abort;
   let state: Workspace | undefined; let companyId = ''; let teamId = ''; let projectId = ''; let cursor: string | null = null; let generation = 0;
   let authMode: 'login' | 'signup' | 'recover' = 'login';
@@ -146,6 +146,14 @@ export function mountReview(): () => void {
       } finally { target.disabled = false; }
     })().catch(error => message(error.message));
   }, { signal });
-  renderAuth(); void loadWorkspace().catch(error => { if (state) { renderWorkspace(); el('auth').hidden = true; el('workspace').hidden = false; } message(error.message === 'Sign in to continue.' ? '' : error.message); });
+  // Auth was already resolved on the server. Only paint the sign-in form when that check says signed out.
+  if (signedIn) {
+    void loadWorkspace().catch(error => {
+      const text = error instanceof Error ? error.message : 'Request failed.';
+      if (state) { renderWorkspace(); el('auth').hidden = true; el('workspace').hidden = false; message(text); return; }
+      if (text === 'Sign in to continue.') { renderAuth(); message(''); return; }
+      message(text);
+    });
+  } else renderAuth();
   return () => abort.abort();
 }

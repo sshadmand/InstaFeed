@@ -46,9 +46,17 @@ export function cookieToken(request: Request) {
   const name = appOrigin(request).startsWith('https:') ? '__Host-instafeed_session' : 'instafeed_session';
   return request.headers.get('cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length + 1) ?? '';
 }
+/** Signed-in account, or null when the session cookie is missing or expired. */
+export async function sessionUser(request: Request) {
+  const token = cookieToken(request);
+  if (!token) return null;
+  const { rows } = await pool.query(`SELECT u.id, u.email FROM instafeed_sessions s JOIN instafeed_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
+  return (rows[0] as { id: string; email: string } | undefined) ?? null;
+}
 export async function user(request: Request) {
-  const { rows } = await pool.query(`SELECT u.id, u.email FROM instafeed_sessions s JOIN instafeed_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(cookieToken(request))]);
-  requireValue(rows[0], 401, 'Sign in to continue.'); return rows[0] as { id: string; email: string };
+  const account = await sessionUser(request);
+  requireValue(account, 401, 'Sign in to continue.');
+  return account;
 }
 export async function projectAccess(userId: string, projectId: string, ownerOnly = false) {
   const { rows } = await pool.query(`SELECT p.*, c.owner_id, c.id AS company_id FROM projects p JOIN teams t ON t.id=p.team_id JOIN companies c ON c.id=t.company_id WHERE p.id=$1 AND (c.owner_id=$2 ${ownerOnly ? '' : 'OR EXISTS (SELECT 1 FROM team_members m WHERE m.team_id=t.id AND m.user_id=$2)'})`, [uuid(projectId), userId]);
