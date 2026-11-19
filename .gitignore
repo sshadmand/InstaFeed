@@ -8,3 +8,5 @@ next-env.d.ts
 *.tsbuildinfo
 dist-server/
 public/sdk/
+# Grum local state
+/.grum/
