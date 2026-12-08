@@ -1,4 +1,4 @@
-# InstaFeed
+# InstaFeed Demo
 
 ![InstaFeed brandmark and wordmark](./instafeed-logo.svg)
 
@@ -30,11 +30,11 @@ npm install @sshadmandco/instafeed
 ```
 
 ```ts
-import { createFeedbackFab } from '@sshadmandco/instafeed';
+import { createFeedbackFab } from "@sshadmandco/instafeed";
 
 createFeedbackFab({
-  endpoint: 'https://instafeed.chat', // Or your own InstaFeed deployment.
-  projectKey: 'ifp_YOUR_PUBLIC_PROJECT_KEY',
+  endpoint: "https://instafeed.chat", // Or your own InstaFeed deployment.
+  projectKey: "ifp_YOUR_PUBLIC_PROJECT_KEY",
 });
 ```
 
@@ -45,8 +45,11 @@ The API determines the project and app name from the configured project key. Cli
 For a plain HTML page, use the deployed browser bundle inside `<script type="module">`:
 
 ```js
-import { createFeedbackFab } from 'https://instafeed.chat/sdk/instafeed.es.js';
-createFeedbackFab({ endpoint: 'https://instafeed.chat', projectKey: 'ifp_YOUR_PUBLIC_PROJECT_KEY' });
+import { createFeedbackFab } from "https://instafeed.chat/sdk/instafeed.es.js";
+createFeedbackFab({
+  endpoint: "https://instafeed.chat",
+  projectKey: "ifp_YOUR_PUBLIC_PROJECT_KEY",
+});
 ```
 
 For apps with a package manager, install `@sshadmandco/instafeed` from npm. Plain HTML pages can import the hosted browser bundle directly.
